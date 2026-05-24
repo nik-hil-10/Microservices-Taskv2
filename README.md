@@ -66,16 +66,16 @@ kubectl get pods
 
 ![Running Pods](ss/pods.png)
 
-Check the logs to verify inter-service communication (for example, checking the Gateway service logs):
+Verify inter-service communication by inspecting the Gateway Service logs:
 ```bash
-# Replace <gateway-pod-name> with the actual pod name from the command above
+# Obtain the gateway pod name from the previous command output
 kubectl logs <gateway-pod-name>
 ```
 
 ![Service Logs](ss/logs.png)
 
-### 6. Testing the Services
-To test the services, you can port-forward the Gateway Service or use Minikube's IP for the Ingress.
+### 6. Service Validation
+Service connectivity can be validated via port-forwarding or through the Ingress controller.
 
 **Option A: Port Forwarding**
 ```bash
@@ -89,12 +89,12 @@ Test endpoints:
 - http://localhost:3003/api/orders 
   ![Order Service Test](ss/order-service-test.png)
 
-**Option B: Using Ingress (Bonus Task) on Windows**
-Since Docker Desktop on Windows cannot route directly to the internal Minikube IP, use `minikube tunnel` in a separate terminal:
+**Option B: Ingress Routing (Bonus Task)**
+Due to network isolation in Docker Desktop on Windows, the internal Minikube IP is not directly routable. Establish a tunnel in a dedicated terminal session:
 ```bash
 minikube tunnel
 ```
-Then use PowerShell in your main terminal to test the routing via `127.0.0.1` by passing the required Host header (this avoids needing to modify the Windows `hosts` file):
+Execute the following `Invoke-WebRequest` commands to validate Ingress routing. Passing the `Host` header directly circumvents the need for modifications to the system `hosts` file.
 
 - **User Service**:
   ```powershell
@@ -109,6 +109,7 @@ Then use PowerShell in your main terminal to test the routing via `127.0.0.1` by
   ![Product Service Ingress Test](ss/ingress-product-service.png)
 
 - **Order Service**:
+  > **Note:** The orders array initializes as empty. A POST request must be sent to populate the data structure prior to validating the GET endpoint.
   ```powershell
   Invoke-WebRequest -Uri "http://127.0.0.1/api/orders" -Headers @{Host="microservices.local"}
   ```
