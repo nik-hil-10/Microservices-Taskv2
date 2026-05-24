@@ -1,68 +1,126 @@
-# Microservices-Task
+# Microservices Kubernetes Deployment
 
-## Overview
-This document provides details on testing various services after running the `docker-compose` file. These services include User, Product, Order, and Gateway Services. Each service has its own endpoints for testing purposes.
+This repository contains the Kubernetes manifests to deploy a microservices application using Minikube. The application consists of User, Product, Order, and Gateway services.
 
----
+## Prerequisites
+- Docker
+- Minikube
+- kubectl
 
-## Services and Endpoints
+## Setup Instructions
 
-### **User Service**
-- **Base URL:** `http://localhost:3000`
-- **Endpoints:**
-  - **List Users:**  
-    ```
-    curl http://localhost:3000/users
-    ```
-    Or open in your browser: [http://localhost:3000/users](http://localhost:3000/users)
+### 1. Start Minikube
+First, initialize and start Minikube:
+```bash
+minikube start
+```
 
----
+### 2. Enable Ingress Controller (Bonus Task)
+To use the Ingress routing, enable the Minikube ingress addon:
+```bash
+minikube addons enable ingress
+```
 
-### **Product Service**
-- **Base URL:** `http://localhost:3001`
-- **Endpoints:**
-  - **List Products:**  
-    ```
-    curl http://localhost:3001/products
-    ```
-    Or open in your browser: [http://localhost:3001/products](http://localhost:3001/products)
+### 3. Build Docker Images
+Since we are using local images, point your terminal to use Minikube's Docker daemon, then build the images:
+```bash
+# On Windows PowerShell:
+& minikube -p minikube docker-env --shell powershell | Invoke-Expression
 
----
+# Build images for each service
+cd Microservices/user-service && docker build -t user-service:v1 . && cd ../..
+cd Microservices/product-service && docker build -t product-service:v1 . && cd ../..
+cd Microservices/order-service && docker build -t order-service:v1 . && cd ../..
+cd Microservices/gateway-service && docker build -t gateway-service:v1 . && cd ../..
+```
 
-### **Order Service**
-- **Base URL:** `http://localhost:3002`
-- **Endpoints:**
-  - **List Orders:**  
-    ```
-    curl http://localhost:3002/orders
-    ```
-    Or open in your browser: [http://localhost:3002/orders](http://localhost:3002/orders)
+### 4. Deploy the Application
+Apply the Kubernetes manifests in the following order:
 
----
+**Deployments:**
+```bash
+kubectl apply -f deployments/user-service.yaml
+kubectl apply -f deployments/product-service.yaml
+kubectl apply -f deployments/order-service.yaml
+kubectl apply -f deployments/gateway-service.yaml
+```
 
-### **Gateway Service**
-- **Base URL:** `http://localhost:3003/api`
-- **Endpoints:**
-  - **Users:**  
-    ```
-    curl http://localhost:3003/api/users
-    ```
-  - **Products:**  
-    ```
-    curl http://localhost:3003/api/products
-    ```
-  - **Orders:**  
-    ```
-    curl http://localhost:3003/api/orders
-    ```
+**Services:**
+```bash
+kubectl apply -f services/user-service.yaml
+kubectl apply -f services/product-service.yaml
+kubectl apply -f services/order-service.yaml
+kubectl apply -f services/gateway-service.yaml
+```
 
----
+**Ingress:**
+```bash
+kubectl apply -f ingress/ingress.yaml
+```
 
-## Instructions
-1. Start all services using the `docker-compose` file:
-   ```
-   docker-compose up
-   ```
-2. Once the services are running, use the above endpoints to verify the functionality.
+### 5. Verify the Deployment
+Check if all pods are running successfully:
+```bash
+kubectl get pods
+```
 
-Happy testing!
+![Running Pods](ss/pods.png)
+
+Check the logs to verify inter-service communication (for example, checking the Gateway service logs):
+```bash
+# Replace <gateway-pod-name> with the actual pod name from the command above
+kubectl logs <gateway-pod-name>
+```
+
+![Service Logs](ss/logs.png)
+
+### 6. Testing the Services
+To test the services, you can port-forward the Gateway Service or use Minikube's IP for the Ingress.
+
+**Option A: Port Forwarding**
+```bash
+kubectl port-forward svc/gateway-service 3003:3003
+```
+Test endpoints:
+- http://localhost:3003/api/users 
+  ![User Service Test](ss/user-service-test.png)
+- http://localhost:3003/api/products 
+  ![Product Service Test](ss/product-service-test.png)
+- http://localhost:3003/api/orders 
+  ![Order Service Test](ss/order-service-test.png)
+
+**Option B: Using Ingress (Bonus Task) on Windows**
+Since Docker Desktop on Windows cannot route directly to the internal Minikube IP, use `minikube tunnel` in a separate terminal:
+```bash
+minikube tunnel
+```
+Then use PowerShell in your main terminal to test the routing via `127.0.0.1` by passing the required Host header (this avoids needing to modify the Windows `hosts` file):
+
+- **User Service**:
+  ```powershell
+  Invoke-WebRequest -Uri "http://127.0.0.1/api/users" -Headers @{Host="microservices.local"}
+  ```
+  ![User Service Ingress Test](ss/ingress-user-service.png)
+
+- **Product Service**:
+  ```powershell
+  Invoke-WebRequest -Uri "http://127.0.0.1/api/products" -Headers @{Host="microservices.local"}
+  ```
+  ![Product Service Ingress Test](ss/ingress-product-service.png)
+
+- **Order Service**:
+  ```powershell
+  Invoke-WebRequest -Uri "http://127.0.0.1/api/orders" -Headers @{Host="microservices.local"}
+  ```
+  ![Order Service Ingress Test](ss/ingress-order-service.png)
+
+- **Gateway Service (Root)**:
+  ```powershell
+  Invoke-WebRequest -Uri "http://127.0.0.1/health" -Headers @{Host="microservices.local"}
+  ```
+  ![Gateway Service Ingress Test](ss/ingress-gateway-service.png)
+
+## Troubleshooting Tips
+- **Pods are stuck in Pending/ImagePullBackOff**: Ensure you built the images inside the Minikube Docker daemon and that `imagePullPolicy: Never` is set in the deployments.
+- **Connection Refused**: Ensure the services are exposing the correct target ports matching the container ports.
+- **Ingress not routing**: Double-check if the ingress addon is enabled (`minikube addons list`) and that your host file is properly configured.
